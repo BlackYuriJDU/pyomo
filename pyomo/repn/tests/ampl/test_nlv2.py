@@ -44,6 +44,7 @@ from pyomo.environ import (
     Expression,
     Binary,
     Integers,
+    value,
 )
 import pyomo.environ as pyo
 
@@ -1861,6 +1862,30 @@ G0 1	#obj
 """,
                 OUT.getvalue(),
             )
+        )
+
+    def test_presolve_cancelled_coef(self):
+        # Eliminating y cancels x from c1, and leaves x fixed to 0 by the
+        # bounds of x and y.  Eliminating x must then not affect c1.
+        m = ConcreteModel()
+        m.x = Var(bounds=(0, None))
+        m.y = Var(bounds=(0, None))
+        m.z = Var()
+        m.obj = Objective(expr=(m.z - 2) ** 2)
+        m.c1 = Constraint(expr=m.x + m.y + m.z == 30)
+        m.c2 = Constraint(expr=m.x + m.y == 0)
+
+        OUT = io.StringIO()
+        with LoggingIntercept() as LOG:
+            nlinfo = nl_writer.NLWriter().write(
+                m, OUT, symbolic_solver_labels=True, linear_presolve=True
+            )
+        self.assertEqual(LOG.getvalue(), "")
+        self.assertEqual(nlinfo.variables, [])
+        self.assertEqual(nlinfo.constraints, [])
+        self.assertEqual(
+            {v.name: value(e) for v, e in nlinfo.eliminated_vars},
+            {'x': 0, 'y': 0, 'z': 30},
         )
 
     def test_presolve_independent_subsystem(self):

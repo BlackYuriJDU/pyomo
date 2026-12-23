@@ -1853,16 +1853,20 @@ class _NLWriter_impl:
                 # Note that if we were aggregating (i.e., _id was
                 # from two_var), then one of these info's will be
                 # for the constraint we just eliminated.  In this
-                # case, _id will no longer be in expr_info.linear - so c
-                # will be 0 - thereby preventing us from re-updating
-                # the expression.  We still want it to persist so
-                # that if later substitutions replace x with
-                # something else, then the expr_info gets updated
+                # case, _id will no longer be in expr_info.linear, and
+                # we must not re-update the expression.  We still want
+                # it to persist so that if later substitutions replace
+                # x with something else, then the expr_info gets updated
                 # appropriately (that expr_info is persisting in the
                 # eliminated_vars dict - and we will use that to
                 # update other linear expressions later.)
+                #
+                # _id will also be missing if an earlier substitution
+                # caused its coefficient in this expression to cancel.
+                if _id not in expr_info.linear:
+                    continue
                 old_nnz = len(expr_info.linear)
-                c = expr_info.linear.pop(_id, 0)
+                c = expr_info.linear.pop(_id)
                 nnz = old_nnz - 1
                 expr_info.const += c * b
                 if x in expr_info.linear:
