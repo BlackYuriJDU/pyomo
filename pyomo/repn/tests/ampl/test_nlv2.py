@@ -1684,6 +1684,30 @@ G0 2	#obj
             )
         )
 
+    def test_presolve_repeated_equality(self):
+        # Presolving out x leaves a constraint without variables.  It must
+        # be checked against the right-hand side of that constraint.
+        def write(rhs1, rhs2):
+            m = ConcreteModel()
+            m.x = Var()
+            m.z = Var()
+            m.obj = Objective(expr=(m.z - 2) ** 2)
+            m.c1 = Constraint(expr=m.x == rhs1)
+            m.c2 = Constraint(expr=m.x == rhs2)
+            nlinfo = nl_writer.NLWriter().write(m, io.StringIO(), linear_presolve=True)
+            self.assertEqual(nlinfo.variables, [m.z])
+            self.assertEqual(nlinfo.constraints, [])
+            self.assertEqual(nlinfo.eliminated_vars, [(m.x, rhs1)])
+
+        write(0, 0)
+        write(50, 50)
+        for rhs1, rhs2 in ((50, 0), (0, 50)):
+            with self.assertRaisesRegex(
+                nl_writer.InfeasibleConstraintException,
+                f"model contains a trivially infeasible constraint {rhs2}.0 == {rhs1}",
+            ):
+                write(rhs1, rhs2)
+
     def test_presolve_zero_coef(self):
         m = ConcreteModel()
         m.x = Var()
@@ -1748,7 +1772,7 @@ G0 1	#obj
         with LoggingIntercept() as LOG:
             with self.assertRaisesRegex(
                 nl_writer.InfeasibleConstraintException,
-                r"model contains a trivially infeasible constraint 0.5 == 0.0\*y",
+                r"model contains a trivially infeasible constraint 0.5 == 0",
             ):
                 nlinfo = nl_writer.NLWriter().write(
                     m, OUT, symbolic_solver_labels=True, linear_presolve=True

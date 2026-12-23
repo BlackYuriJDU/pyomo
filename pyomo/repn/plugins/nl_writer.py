@@ -1880,11 +1880,12 @@ class _NLWriter_impl:
                 _old = lcon_by_linear_nnz[old_nnz]
                 if con_id in _old:
                     if not nnz:
-                        if abs(expr_info.const) > TOL:
+                        rhs = _old[con_id][1]
+                        if abs(expr_info.const - rhs) > TOL:
                             # constraint is trivially infeasible
                             raise InfeasibleConstraintException(
                                 "model contains a trivially infeasible constraint "
-                                f"{expr_info.const} == {coef}*{var_map[x]}"
+                                f"{expr_info.const} == {rhs}"
                             )
                         # constraint is trivially feasible
                         eliminated_cons.add(con_id)
